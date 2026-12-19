@@ -1,0 +1,63 @@
+name: Build APK from ZIP
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Find and extract ZIP
+        run: |
+          set -e
+          ZIP_FILE=$(find . -maxdepth 2 -type f -iname "*.zip" | head -n 1)
+          echo "Found ZIP: ${ZIP_FILE:-NONE}"
+          if [ -z "$ZIP_FILE" ]; then
+            echo "ERROR: Repository te kono .zip file pawa jayni."
+            ls -la
+            exit 1
+          fi
+
+          rm -rf extracted
+          mkdir -p extracted
+          unzip -q "$ZIP_FILE" -d extracted
+          echo "Extracted top-level items:"
+          ls -la extracted
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Build Debug APK
+        run: |
+          set -e
+          GRADLEW_PATH=$(find extracted -maxdepth 5 -type f -name "gradlew" | head -n 1)
+          echo "Found gradlew: ${GRADLEW_PATH:-NONE}"
+
+          if [ -z "$GRADLEW_PATH" ]; then
+            echo "ERROR: ZIP-er bhitore gradlew pawa jayni. Eta hoyto full Android Gradle project noy."
+            find extracted -maxdepth 3
+            exit 1
+          fi
+
+          PROJECT_DIR=$(dirname "$GRADLEW_PATH")
+          echo "Building inside: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+
+      - name: Upload APK Artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maya-ai-apk
+          path: extracted/**/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
