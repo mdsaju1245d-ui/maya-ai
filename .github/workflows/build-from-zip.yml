@@ -1,0 +1,29 @@
+name: Build APK from ZIP
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract ZIP
+        run: |
+          mkdir -p extracted
+          unzip -q "maya-ai (2).zip" -d extracted
+          ls -la extracted
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Build APK
+        run: |
+          cd extracted
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: maya-ai-apk
+          path: extracted/**/build/outputs/apk/**/*.apk
